@@ -2472,6 +2472,11 @@ html.tl-is-resizing * {
   cursor: pointer;
 }
 
+.tl-ghost { pointer-events: auto; padding: 6px; z-index: 3; }
+.tl-quick { display: flex; gap: 6px; width: 100%; }
+.tl-quick .input { flex: 1; min-height: 36px; padding: 6px 10px; }
+.tl-quick .btn { min-height: 36px; }
+
 </style>
 </head>
 <body>
@@ -3776,14 +3781,20 @@ html.tl-is-resizing * {
   }
   function hideGhost() { $("tl-ghost").hidden = true; }
   function fillSlot(slot) {
-    const end = Math.min(slot + 60, LAST_MIN);
-    $("dv-add-start").value = hh(slot);
-    $("dv-add-end").value = hh(end);
-    syncRemindField($("dv-add-start"), $("dv-add-remind"));
-    showSlotBox($("tl-ghost"), slot, end - slot, `Việc mới · ${hh(slot)}–${hh(end)}`);
-    const form = $("dv-add"), r = form.getBoundingClientRect();
-    if (r.top < 70 || r.bottom > window.innerHeight) form.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
-    $("dv-add-title").focus({ preventScroll: true });
+    // Type the name right on the timeline; Enter adds it, Esc cancels.
+    const end = Math.min(slot + 60, LAST_MIN), g = $("tl-ghost");
+    showSlotBox(g, slot, end - slot, "");
+    g.innerHTML = `<form class="tl-quick"><label class="sr-only" for="tl-quick-input">Tên việc ${hh(slot)}–${hh(end)}</label><input id="tl-quick-input" class="input" maxlength="200" autocomplete="off" placeholder="Gõ tên việc ${hh(slot)}–${hh(end)} rồi Enter"><button type="submit" class="btn btn-primary">Thêm</button></form>`;
+    const f = g.querySelector("form"), inp = f.querySelector("input");
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = inp.value.trim();
+      if (!text) return inp.focus();
+      const task = add(S.selected, text, hh(slot), hh(end), null);
+      if (task) revealBlock(task.id);
+    });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Escape") hideGhost(); });
+    inp.focus({ preventScroll: true });
   }
   function pickSlot(slot) {
     if (slot < DAY_END) return fillSlot(slot);
@@ -3941,7 +3952,7 @@ html.tl-is-resizing * {
 
     const canvas = $("tl-canvas"), hover = $("tl-hover");
     canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("click", (e) => { if (!tl.suppressClick && !e.target.closest(".tl-item")) pickSlot(slotAt(e.clientY)); });
+    canvas.addEventListener("click", (e) => { if (!tl.suppressClick && !e.target.closest(".tl-item, .tl-ghost")) pickSlot(slotAt(e.clientY)); });
     canvas.addEventListener("pointermove", (e) => {
       if (drag || e.pointerType !== "mouse" || e.target.closest(".tl-item")) { hover.hidden = true; return; }
       const slot = slotAt(e.clientY);
