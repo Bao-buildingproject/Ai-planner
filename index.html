@@ -1779,15 +1779,83 @@ html.standalone:not(.signed-in) body::before {
   }
 }
 
-.tl {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  padding: 12px 0 12px;
+/* The timeline card fits the screen; its 24 hours scroll inside it. */
+.tl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: min(72dvh, 680px);
+  min-height: 360px;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
   background: var(--sheet);
   box-shadow: var(--shadow-sheet);
   overflow: hidden;
+}
+
+.tl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.tl-meta {
+  color: var(--ink-2);
+  font: 400 12px var(--font-mono);
+}
+
+.tl-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-left: auto;
+  padding: 4px 12px 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--late);
+  color: var(--paper);
+  font: 600 13px var(--font-text);
+  box-shadow: 0 6px 16px -8px var(--late);
+  animation: toast-in var(--t-mid) var(--ease);
+}
+
+.tl-jump svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--t-mid) var(--ease);
+}
+
+.tl-jump[data-dir="up"] svg {
+  transform: rotate(180deg);
+}
+
+.tl-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+.tl-scroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.tl {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  padding: 12px 0;
 }
 
 .tl-hours {
@@ -1803,13 +1871,98 @@ html.standalone:not(.signed-in) body::before {
   font-variant-numeric: tabular-nums;
 }
 
-.tl-track {
+.tl-canvas {
   position: relative;
-  margin: 0 12px 0 0;
+  margin-right: 12px;
+  border-left: 1px solid var(--rule);
+  background:
+    repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(to bottom, transparent 0 32px, color-mix(in srgb, var(--rule) 45%, transparent) 32px 33px, transparent 33px 64px);
+  cursor: copy;
+}
+
+.tl-track {
+  position: absolute;
+  inset: 0;
+  margin: 0;
   padding: 0;
   list-style: none;
-  background: repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px 64px);
-  border-left: 1px solid var(--rule);
+  pointer-events: none;
+  z-index: 1; /* blocks sit above the now line, so its line never cuts through their text */
+}
+
+.tl-track > li {
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* Hours already gone today are slightly greyed. */
+.tl-past {
+  position: absolute;
+  inset: 0 0 auto;
+  background: color-mix(in srgb, var(--soft) 55%, transparent);
+  pointer-events: none;
+}
+
+.tl-slot {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tl-hover {
+  border: 1.5px dashed var(--ink-2);
+  background: color-mix(in srgb, var(--hl) 22%, transparent);
+  color: var(--ink);
+  font: 400 12px var(--font-mono);
+}
+
+.tl-ghost {
+  align-items: flex-start;
+  padding-top: 6px;
+  border: 2px dashed var(--ink);
+  background: color-mix(in srgb, var(--hl) 40%, var(--sheet));
+  color: var(--hl-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (hover: none) {
+  .tl-hover {
+    display: none !important;
+  }
+}
+
+.tl-empty {
+  position: absolute;
+  top: 66px;
+  left: 64px;
+  right: 20px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 16px 18px;
+  border: 1.5px dashed var(--rule);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--sheet) 88%, transparent);
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tl-empty-title {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
 }
 
 .tl-item {
@@ -1894,9 +2047,31 @@ html.standalone:not(.signed-in) body::before {
   position: absolute;
   left: -1px;
   right: 0;
+  z-index: 0;
   height: 0;
   border-top: 2px solid var(--late);
   pointer-events: none;
+}
+
+.tl-now::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--late);
+}
+
+.tl-item.tl-flash {
+  animation: tl-flash 1.4s var(--ease);
+}
+
+@keyframes tl-flash {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--hl) 90%, transparent); }
+  35% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--hl) 75%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 .tl-hours .tl-now-label {
@@ -1910,14 +2085,35 @@ html.standalone:not(.signed-in) body::before {
 
 @media (max-width: 480px) {
   .tl {
-    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
   }
   .tl-hours span {
     right: 6px;
     font-size: 11px;
   }
-  .tl-track {
+  .tl-canvas {
     margin-right: 8px;
+  }
+  .tl-empty {
+    left: 54px;
+    right: 14px;
+  }
+}
+
+/* Large screens: the timeline stays in view beside the form and fills the window height. */
+@media (min-width: 900px) {
+  .dv-timeline {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 78px);
+  }
+  .tl-card {
+    /* fits below the top bar and the Tuần/Ngày switch when the page is at the top */
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - 172px);
+    min-height: 440px;
+    max-height: none;
+  }
+  .tl-scroll {
+    overscroll-behavior-y: contain;
   }
 }
 
@@ -1968,7 +2164,7 @@ select.input:disabled {
 }
 
 .dayplan {
-  grid-template-areas: "head" "summary" "add" "untimed" "remind-panel" "timeline";
+  grid-template-areas: "head" "summary" "add" "untimed" "timeline" "remind-panel";
 }
 
 @media (min-width: 900px) {
@@ -2251,11 +2447,28 @@ select.input:disabled {
       <p class="hint">Chọn “Nhắc nhở” khi thêm hoặc sửa việc có giờ. Web chỉ nhắc khi trang này đang mở, kể cả tab chạy nền. Đóng trình duyệt thì không có nhắc nhở.</p>
     </section>
     <section class="dv-timeline" aria-labelledby="dv-timeline-title">
-      <h2 id="dv-timeline-title">Dòng thời gian</h2>
-      <p class="hint" id="dv-empty" hidden>Chưa có việc nào có giờ. Thêm việc kèm giờ bắt đầu và kết thúc để xếp thành các khối trong ngày.</p>
-      <div class="tl">
-        <div class="tl-hours" id="dv-hours" aria-hidden="true"></div>
-        <ul class="tl-track" id="dv-track"></ul>
+      <div class="tl-card">
+        <div class="tl-bar">
+          <h2 id="dv-timeline-title">Dòng thời gian</h2>
+          <span class="tl-meta" id="tl-meta"></span>
+          <button type="button" class="tl-jump" id="tl-jump" data-dir="down" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg><span id="tl-jump-text">Bây giờ</span></button>
+        </div>
+        <div class="tl-scroll" id="tl-scroll" tabindex="0" role="region" aria-label="Dòng thời gian 24 giờ, cuộn để xem các giờ khác">
+          <div class="tl">
+            <div class="tl-hours" id="dv-hours" aria-hidden="true"></div>
+            <div class="tl-canvas" id="tl-canvas">
+              <div class="tl-past" id="tl-past" hidden></div>
+              <ul class="tl-track" id="dv-track"></ul>
+              <div class="tl-slot tl-hover" id="tl-hover" aria-hidden="true" hidden></div>
+              <div class="tl-slot tl-ghost" id="tl-ghost" aria-hidden="true" hidden></div>
+              <div class="tl-now" id="tl-now" aria-hidden="true" hidden></div>
+            </div>
+          </div>
+        </div>
+        <div class="tl-empty" id="dv-empty" hidden>
+          <p class="tl-empty-title">Ngày này còn trống</p>
+          <p>Bấm vào một khung giờ trên dòng thời gian, hoặc dùng ô “Thêm việc”, để xếp việc vào ngày.</p>
+        </div>
       </div>
     </section>
   </section>
@@ -2989,7 +3202,7 @@ select.input:disabled {
     if (start && REMIND_CHOICES.includes(remind)) task.remind = remind;
     list.push(task);
     commit();
-    return true;
+    return task;
   }
 
   function removeTask(date, id) {
@@ -3087,14 +3300,22 @@ select.input:disabled {
     queueWrite(weekKey(S.monday), clone(S.week));
   }
 
-  // ---- Day plan ("Ngày"): one day with a timeline by hour ----
+  // ---- Day plan ("Ngày"): one day, with a full 24-hour timeline in its own scroll box ----
   const PX_PER_HOUR = 64;
-  const MIN_SHOWN = 40; // a block is drawn at least this many minutes tall, so its text fits
-  const EMPTY_FROM = 7, EMPTY_TO = 21, MIN_SPAN = 8; // hours shown with no tasks / at least
+  const MIN_SHOWN = 40;   // a block is drawn at least this many minutes tall, so its text fits
+  const SLOT_MIN = 30;    // clicking the timeline snaps to half hours
+  const TL_PAD = 12;      // space above 00:00 inside the scroll box
+  const DAY_PX = 24 * PX_PER_HOUR;
+  // auto: keep following "now" until the person scrolls the timeline themselves
+  const tl = { auto: true, programmatic: false, progTimer: 0, key: null };
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const minToPx = (min) => (min * PX_PER_HOUR) / 60;
+  const hh = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 
   function setView(view) {
     S.view = view;
     try { localStorage.setItem(VIEW_KEY, view); } catch { /* remembered next time if allowed */ }
+    tl.key = null; // position the timeline afresh
     render();
     (view === "day" ? $("dv-title") : $("w-title")).scrollIntoView({ block: "nearest" });
   }
@@ -3115,7 +3336,7 @@ select.input:disabled {
   /** Places timed tasks side by side when they overlap. */
   function layoutTimed(timed) {
     const items = timed
-      .map((t) => { const s = toMin(t.time), e = t.end ? toMin(t.end) : s + 60; return { t, s, e, de: Math.max(e, s + MIN_SHOWN), col: 0, cols: 1 }; })
+      .map((t) => { const s = toMin(t.time), e = t.end ? toMin(t.end) : s + 60; return { t, s, e, de: Math.min(24 * 60, Math.max(e, s + MIN_SHOWN)), col: 0, cols: 1 }; })
       .sort((a, b) => a.s - b.s || a.de - b.de);
     const out = [];
     let cluster = [], colEnds = [], clusterEnd = -1;
@@ -3132,8 +3353,6 @@ select.input:disabled {
     flush();
     return out;
   }
-
-  const hh = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 
   function renderDayView() {
     const date = S.selected, now = S.now, today = date === now.date;
@@ -3153,41 +3372,130 @@ select.input:disabled {
     bar.firstElementChild.style.width = pct + "%";
     $("dv-add-title").placeholder = `Thêm việc cho ${DAY_NAMES[weekdayIndex(date)]}…`;
 
-    // "No time" list
+    // Tasks without a time
     $("dv-untimed-wrap").hidden = !untimed.length;
     $("dv-untimed").innerHTML = untimed.map((t) => taskRow(date, t, now)).join("");
 
-    // Timeline
+    // Timeline blocks
     const placed = layoutTimed(timed);
-    // Show the tasks with an hour of margin, so a day with only an evening task is not 14 empty hours.
-    let from = EMPTY_FROM, to = EMPTY_TO;
-    if (placed.length) {
-      from = Math.max(0, Math.floor(Math.min(...placed.map((it) => it.s)) / 60) - 1);
-      to = Math.min(24, Math.ceil(Math.max(...placed.map((it) => it.de)) / 60) + 1);
-    }
-    if (to - from < MIN_SPAN) { to = Math.min(24, from + MIN_SPAN); from = Math.max(0, to - MIN_SPAN); }
-    const height = (to - from) * PX_PER_HOUR;
-    const px = (min) => ((min - from * 60) * PX_PER_HOUR) / 60;
-    const track = $("dv-track");
-    track.style.height = height + "px";
-    $("dv-hours").style.height = height + "px";
-    const showNow = today && now.minutes >= from * 60 && now.minutes <= to * 60;
-    const nowTop = px(now.minutes);
-    // The current time sits in the hour column; the hour label right under it steps aside.
-    $("dv-hours").innerHTML = Array.from({ length: to - from + 1 }, (_, i) => i * PX_PER_HOUR)
-      .map((top, i) => (showNow && Math.abs(top - nowTop) < 11 ? "" : `<span style="top:${top}px">${String(from + i).padStart(2, "0")}:00</span>`)).join("")
-      + (showNow ? `<span class="tl-now-label" style="top:${nowTop.toFixed(1)}px">${hh(now.minutes)}</span>` : "");
-    track.innerHTML = placed.map((it) => {
+    $("tl-canvas").style.height = DAY_PX + "px";
+    $("dv-hours").style.height = DAY_PX + "px";
+    $("dv-track").innerHTML = placed.map((it) => {
       const t = it.t, st = status(date, t, now), time = timeText(t);
       const label = st === "late" ? "Trễ" : st === "done" ? "Xong" : "Sắp tới";
-      return `<li class="tl-item" data-status="${st}" data-id="${esc(t.id)}" style="--top:${px(it.s).toFixed(1)}px;--h:${(((it.de - it.s) * PX_PER_HOUR) / 60 - 3).toFixed(1)}px;--col:${it.col};--cols:${it.cols}">` +
+      const bell = t.remind !== undefined ? ` <span class="tl-bell" title="${remindLabel(t.remind)}">${ICON.bell}</span>` : "";
+      return `<li class="tl-item" data-status="${st}" data-id="${esc(t.id)}" style="--top:${minToPx(it.s).toFixed(1)}px;--h:${(minToPx(it.de - it.s) - 3).toFixed(1)}px;--col:${it.col};--cols:${it.cols}">` +
         `<button type="button" class="check tl-check" aria-pressed="${t.done}" aria-label="Đã xong: ${esc(t.text)}">${CHECKBOX}</button>` +
-        `<button type="button" class="tl-main" aria-label="Sửa việc: ${esc(t.text)}, ${time}${t.remind !== undefined ? ", " + remindLabel(t.remind).toLowerCase() : ""}" title="${esc(t.text)}"><span class="tl-title"><span>${esc(t.text)}</span></span><span class="tl-time">${time}${t.remind !== undefined ? ` <span class="tl-bell" title="${remindLabel(t.remind)}">${ICON.bell}</span>` : ""}${st === "late" ? " · Trễ" : ""}</span></button>` +
+        `<button type="button" class="tl-main" aria-label="Sửa việc: ${esc(t.text)}, ${time}${t.remind !== undefined ? ", " + remindLabel(t.remind).toLowerCase() : ""}" title="${esc(t.text)}"><span class="tl-title"><span>${esc(t.text)}</span></span><span class="tl-time">${time}${bell}${st === "late" ? " · Trễ" : ""}</span></button>` +
         `<span class="sr-only">Trạng thái: ${label}</span></li>`;
     }).join("");
-    if (showNow) track.insertAdjacentHTML("beforeend", `<li class="tl-now" aria-hidden="true" style="top:${nowTop.toFixed(1)}px"></li>`);
+    $("tl-meta").textContent = S.loading ? "" : timed.length ? `${timed.length} việc có giờ` : "";
     $("dv-empty").hidden = timed.length > 0 || S.loading;
+    hideGhost();
+    updateNowLine();
+
+    // Scroll the box to what matters, once per day shown (and again when its data arrives).
+    const key = date + (S.loading ? ":loading" : "");
+    if (tl.key !== key) {
+      const firstView = !tl.key || tl.key.slice(0, 10) !== date;
+      tl.key = key;
+      if (firstView) tl.auto = true;
+      if (tl.auto) scrollTimelineTo(autoTop(date, timed), false);
+    }
     renderRemindPanel();
+  }
+
+  /** Where the box opens: now (today), the first task (other days), or 08:00. */
+  function autoTop(date, timed) {
+    const h = $("tl-scroll").clientHeight || 480;
+    if (date === S.now.date) return TL_PAD + minToPx(S.now.minutes) - h * 0.3;
+    if (timed.length) return TL_PAD + minToPx(Math.min(...timed.map((t) => toMin(t.time)))) - Math.min(96, h * 0.15);
+    return TL_PAD + minToPx(8 * 60) - 16;
+  }
+
+  function scrollTimelineTo(top, smooth) {
+    const sc = $("tl-scroll");
+    const target = Math.max(0, Math.min(Math.round(top), sc.scrollHeight - sc.clientHeight));
+    if (Math.abs(sc.scrollTop - target) < 2) { updateJump(); return; }
+    tl.programmatic = true;
+    clearTimeout(tl.progTimer);
+    sc.scrollTo({ top: target, behavior: smooth && !reducedMotion() ? "smooth" : "auto" });
+    tl.progTimer = setTimeout(() => { tl.programmatic = false; updateJump(); }, smooth ? 1200 : 80);
+  }
+
+  /** Moves the "now" line, the shading of past hours and the hour labels; follows the clock when allowed. */
+  function updateNowLine() {
+    const today = S.selected === S.now.date;
+    const y = minToPx(S.now.minutes);
+    $("tl-now").hidden = !today;
+    $("tl-past").hidden = !today;
+    if (today) {
+      $("tl-now").style.top = y.toFixed(1) + "px";
+      $("tl-past").style.height = y.toFixed(1) + "px";
+    }
+    // Hour labels; the one under the current time steps aside for the red time label.
+    $("dv-hours").innerHTML = Array.from({ length: 25 }, (_, i) => i * PX_PER_HOUR)
+      .map((top, i) => (today && Math.abs(top - y) < 11 ? "" : `<span style="top:${top}px">${String(i).padStart(2, "0")}:00</span>`)).join("")
+      + (today ? `<span class="tl-now-label" style="top:${y.toFixed(1)}px">${hh(S.now.minutes)}</span>` : "");
+    if (today && tl.auto && tl.key && !tl.key.endsWith(":loading")) {
+      const sc = $("tl-scroll"), want = TL_PAD + y - sc.clientHeight * 0.3;
+      if (Math.abs(sc.scrollTop - want) > sc.clientHeight * 0.25) scrollTimelineTo(want, true);
+    }
+    updateJump();
+  }
+
+  /** "Bây giờ" button: shown when today's current time is outside the visible part of the box. */
+  function updateJump() {
+    const btn = $("tl-jump"), sc = $("tl-scroll");
+    if (S.selected !== S.now.date || !sc.clientHeight) { btn.hidden = true; return; }
+    const y = TL_PAD + minToPx(S.now.minutes);
+    const visible = y >= sc.scrollTop + 8 && y <= sc.scrollTop + sc.clientHeight - 8;
+    btn.hidden = visible;
+    btn.dataset.dir = y < sc.scrollTop ? "up" : "down";
+    $("tl-jump-text").textContent = "Bây giờ " + hh(S.now.minutes);
+  }
+
+  function jumpToNow() {
+    tl.auto = true;
+    scrollTimelineTo(TL_PAD + minToPx(S.now.minutes) - $("tl-scroll").clientHeight * 0.3, true);
+  }
+
+  /** After adding a task: bring its block into view and make it glow briefly. */
+  function revealBlock(id) {
+    const el = $("dv-track").querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!el) return;
+    const sc = $("tl-scroll"), top = TL_PAD + el.offsetTop, bottom = top + el.offsetHeight;
+    if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) {
+      tl.auto = false;
+      scrollTimelineTo(top - Math.min(96, sc.clientHeight * 0.2), true);
+    }
+    el.classList.remove("tl-flash");
+    void el.offsetWidth;
+    el.classList.add("tl-flash");
+  }
+
+  // ---- Click or tap an empty slot: the add form is filled with that time ----
+  function slotAt(clientY) {
+    const rect = $("tl-canvas").getBoundingClientRect();
+    const min = Math.floor((((clientY - rect.top) / PX_PER_HOUR) * 60) / SLOT_MIN) * SLOT_MIN;
+    return Math.max(0, Math.min(24 * 60 - SLOT_MIN, min));
+  }
+  function showSlotBox(el, slot, minutes, text) {
+    el.style.top = minToPx(slot).toFixed(1) + "px";
+    el.style.height = (minToPx(minutes) - 2).toFixed(1) + "px";
+    el.textContent = text;
+    el.hidden = false;
+  }
+  function hideGhost() { $("tl-ghost").hidden = true; }
+  function pickSlot(slot) {
+    const end = Math.min(slot + 60, 24 * 60 - 1);
+    $("dv-add-start").value = hh(slot);
+    $("dv-add-end").value = hh(end);
+    syncRemindField($("dv-add-start"), $("dv-add-remind"));
+    showSlotBox($("tl-ghost"), slot, end - slot, `Việc mới · ${hh(slot)}–${hh(end)}`);
+    const form = $("dv-add"), r = form.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > window.innerHeight) form.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+    $("dv-add-title").focus({ preventScroll: true });
   }
 
   function wireDayView() {
@@ -3196,12 +3504,34 @@ select.input:disabled {
     $("dv-prev").addEventListener("click", () => goDay(addDays(S.selected, -1)));
     $("dv-next").addEventListener("click", () => goDay(addDays(S.selected, 1)));
     $("dv-today").addEventListener("click", () => goDay(S.now.date));
+    $("tl-jump").addEventListener("click", jumpToNow);
     $("day-view").addEventListener("click", (e) => {
       const item = e.target.closest("[data-id]");
       if (!item) return;
       if (e.target.closest(".check")) return toggle(S.selected, item.dataset.id);
       if (e.target.closest(".task-main, .tl-main")) openEdit(S.selected, item.dataset.id);
     });
+
+    // The person scrolls the box themselves: stop following the clock.
+    const sc = $("tl-scroll");
+    const takeOver = () => { tl.auto = false; tl.programmatic = false; clearTimeout(tl.progTimer); };
+    sc.addEventListener("wheel", takeOver, { passive: true });
+    sc.addEventListener("touchmove", takeOver, { passive: true });
+    sc.addEventListener("keydown", (e) => { if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) takeOver(); });
+    sc.addEventListener("scroll", () => { if (!tl.programmatic) tl.auto = false; updateJump(); }, { passive: true });
+    sc.addEventListener("scrollend", () => { tl.programmatic = false; updateJump(); });
+    window.addEventListener("resize", () => { if (S.view === "day" && tl.auto) scrollTimelineTo(autoTop(S.selected, (S.week.days[S.selected] || []).filter((t) => t.time)), false); else updateJump(); });
+
+    const canvas = $("tl-canvas"), hover = $("tl-hover");
+    canvas.addEventListener("click", (e) => { if (!e.target.closest(".tl-item")) pickSlot(slotAt(e.clientY)); });
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || e.target.closest(".tl-item")) { hover.hidden = true; return; }
+      const slot = slotAt(e.clientY);
+      showSlotBox(hover, slot, SLOT_MIN, `+ Thêm việc lúc ${hh(slot)}`);
+    });
+    canvas.addEventListener("pointerleave", () => { hover.hidden = true; });
+
+    for (const id of ["dv-add-start", "dv-add-end"]) $(id).addEventListener("input", hideGhost);
     $("dv-add-start").addEventListener("input", () => syncRemindField($("dv-add-start"), $("dv-add-remind")));
     syncRemindField($("dv-add-start"), $("dv-add-remind"));
     $("dv-add").addEventListener("submit", (e) => {
@@ -3211,8 +3541,13 @@ select.input:disabled {
       const problem = timeProblem(start, end);
       if (problem) return showToast(problem, { error: true });
       const remind = f.elements.remind.value === "" ? null : Number(f.elements.remind.value);
-      if (add(S.selected, text, start, end, remind)) { f.reset(); syncRemindField(f.elements.start, f.elements.remind); }
-      f.elements.title.focus();
+      const task = add(S.selected, text, start, end, remind);
+      if (task) {
+        f.reset();
+        syncRemindField(f.elements.start, f.elements.remind);
+        if (task.time) revealBlock(task.id);
+      }
+      f.elements.title.focus({ preventScroll: true });
     });
   }
 
@@ -3632,7 +3967,7 @@ select.input:disabled {
       if (S.now.date !== before) { render(); return; }
       weekDays(S.monday).forEach((d, i) => { if (!dayEls[i].root.contains(document.activeElement) || document.activeElement.classList.contains("input")) renderDay(i, d); });
       renderProgress();
-      if (S.view === "day" && !$("day-view").contains(document.activeElement)) renderDayView();
+      if (S.view === "day") { if (!$("day-view").contains(document.activeElement)) renderDayView(); else updateNowLine(); }
     }, 30000);
   }
 
